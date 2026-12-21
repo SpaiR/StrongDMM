@@ -94,6 +94,17 @@ type PaneMap struct {
 	canvasControl *canvas.Control
 	canvasOverlay *canvas.Overlay
 
+	// Keys of the sources of the persistent overlay content, so the content is pushed only
+	// when something it shows has changed.
+	lastOverlayTool    overlayToolKey
+	lastOverlayBorders overlayBordersKey
+	flicksActive       bool
+
+	// Reusable storage of the pushed overlay content.
+	overlayUnits   []canvas.HighlightUnit
+	overlayAreas   []canvas.OverlayArea
+	overlayBorders []canvas.OverlayAreaBorder
+
 	// ID is needed to dispose a mouse callback when the pane is closed.
 	mouseChangeCbId int
 
@@ -110,8 +121,6 @@ type PaneMap struct {
 
 	// The value of the Z-level with which the user is currently working.
 	activeLevel int
-
-	tmpLastHoveredInstance *dmminstance.Instance
 }
 
 func (p *PaneMap) Canvas() *canvas.Canvas {
@@ -215,8 +224,17 @@ func (p *PaneMap) Process() {
 	}
 
 	p.canvas.Render().SetActiveLevel(p.dmm, p.activeLevel)
+	// The paths filter is baked into the map's geometry so the renderer has to rebuild it
+	// when the filter is changed.
+	p.canvas.Render().SetUnitsFilterVersion(p.app.PathsFilter().Version())
 
 	p.canvasControl.Process(p.size)
+
+	// Only the active pane drives the shared tools.
+	if activePane == p {
+		tools.ProcessFrame()
+	}
+
 	p.canvas.Process(p.size)
 
 	p.processCanvasCamera()
@@ -274,7 +292,6 @@ func (p *PaneMap) showCanvas() {
 
 func (p *PaneMap) mouseChangeCallback(x, y uint) {
 	p.updateCanvasMousePosition(int(x), int(y))
-	tools.OnMouseMove()
 }
 
 func (p *PaneMap) openTileMenu() {
@@ -284,9 +301,10 @@ func (p *PaneMap) openTileMenu() {
 	}
 }
 
+// Stores the instance under the cursor for the tools. scan instance's chunk for toll use
 func (p *PaneMap) processCanvasHoveredInstance() {
-	p.canvasState.SetHoveredInstance(p.tmpLastHoveredInstance)
-	p.tmpLastHoveredInstance = nil
+	mouseX, mouseY := float32(p.canvasState.RelMouseX()), float32(p.canvasState.RelMouseY())
+	p.canvasState.SetHoveredInstance(p.canvas.Render().PickUnitAt(p.activeLevel, mouseX, mouseY))
 }
 
 func (p *PaneMap) updateShortcutsState() {
@@ -323,6 +341,7 @@ func (p *PaneMap) syncActiveCamera() {
 
 func (p *PaneMap) syncActivePane() {
 	if activePane == p {
+		tools.CancelActiveTool()
 		activePane = nil
 		log.Print("active pane cleared:", p.dmm.Name)
 	}
@@ -331,7 +350,9 @@ func (p *PaneMap) syncActivePane() {
 // Fully reloads a canvas for the current pane. Does a full re-initialization of the renderer.
 // Needed when changing global parts of the map, like the map size etc.
 func (p *PaneMap) reloadCanvas() {
-	oldCamera := p.canvas.Render().Camera // To keep current camera position
+	oldCanvas := p.canvas
+	oldCamera := oldCanvas.Render().Camera // To keep current camera position
+
 	p.canvas = canvas.New()
 	p.canvas.Render().Camera = oldCamera
 	p.canvas.Render().SetOverlay(p.canvasOverlay)
@@ -339,6 +360,9 @@ func (p *PaneMap) reloadCanvas() {
 	p.canvas.Render().UpdateBucket(p.dmm, p.activeLevel)
 	p.canvasState.SetMaxX(p.dmm.MaxX)
 	p.canvasState.SetMaxY(p.dmm.MaxY)
+
+	// the current frames draw list is done so requesting it here is safe.
+	oldCanvas.Dispose()
 }
 
 func (p *PaneMap) OnMapSizeChange() {

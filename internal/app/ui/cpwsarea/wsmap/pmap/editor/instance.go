@@ -96,9 +96,11 @@ func (e *Editor) InstanceReset(i *dmminstance.Instance) {
 }
 
 // InstancesFindByPrefabId returns all instances from the current map with a corresponding prefab ID.
+// The tiles are taken from the map prefab index, so the call is O(matches) instead of a walk of
+// every tile of the map; the instances themselves are read from those tiles, in map order.
 func (e *Editor) InstancesFindByPrefabId(prefabId uint64) (result []*dmminstance.Instance) {
-	for _, tile := range e.dmm.Tiles {
-		for _, instance := range tile.Instances() {
+	for _, coord := range e.dmm.PrefabCoords(prefabId) {
+		for _, instance := range e.dmm.GetTile(coord).Instances() {
 			if instance.Prefab().Id() == prefabId {
 				result = append(result, instance)
 			}

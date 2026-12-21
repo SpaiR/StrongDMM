@@ -5,7 +5,7 @@ import (
 
 	"sdmm/internal/dmapi/dm"
 	"sdmm/internal/dmapi/dmmap"
-	"sdmm/internal/dmapi/dmmap/dmmdata"
+	"sdmm/internal/dmapi/dmmap/dmminstance"
 	"sdmm/internal/util"
 
 	"github.com/rs/zerolog/log"
@@ -45,16 +45,20 @@ func (c *Clipboard) Copy(pathsFilter *dm.PathsFilter, dmm *dmmap.Dmm, tiles []ut
 			continue
 		}
 
-		tile := dmm.GetTile(pos).Copy()
+		src := dmm.GetTile(pos)
 
-		var prefabs dmmdata.Prefabs
-		for _, instance := range tile.Instances() {
+		// Build the buffer tile straight from the visible prefabs of the source tile.
+		// its faster because the paste path reads only the tile coord and its prefabs (Instances().Prefabs()) so less copies
+
+		instances := make(dmmap.Instances, 0, len(src.Instances()))
+		for _, instance := range src.Instances() {
 			if pathsFilter.IsVisiblePath(instance.Prefab().Path()) {
-				prefabs = append(prefabs, instance.Prefab())
+				instances = append(instances, dmminstance.New(src.Coord, instance.Prefab()))
 			}
 		}
 
-		tile.InstancesSet(prefabs)
+		tile := dmmap.Tile{Coord: src.Coord}
+		tile.Set(instances)
 
 		c.pasteData.Buffer = append(c.pasteData.Buffer, tile)
 	}

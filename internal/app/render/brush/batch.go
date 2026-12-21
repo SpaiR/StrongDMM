@@ -13,7 +13,6 @@ type Batching struct {
 
 	mode modeType
 
-	idx     uint32
 	indices []uint32
 
 	texture uint32
@@ -30,7 +29,7 @@ func (b *Batching) flush() {
 			mode:    b.mode,
 		})
 
-		b.offset += int(b.len) * 4 // 32 bits = 4 bytes; Offset is number of bytes per buffer.
+		b.offset += int(b.len) * 4
 		b.len = 0
 		b.texture = 0
 	}
@@ -42,7 +41,6 @@ func (b *Batching) clear() {
 
 	b.mode = 0
 
-	b.idx = 0
 	b.indices = b.indices[:0]
 
 	b.texture = 0

@@ -26,6 +26,9 @@ type Editor struct {
 	flickInstance []overlay.FlickInstance
 
 	areasZones []AreaZone
+	// zonesVersion changes whenever the area zones are rebuilt, so the canvas knows that the
+	// zone borders it shows are stale.
+	zonesVersion uint32
 }
 
 func (e *Editor) SetFlickAreas(flickAreas []overlay.FlickArea) {
@@ -46,6 +49,10 @@ func (e *Editor) FlickInstance() []overlay.FlickInstance {
 
 func (e *Editor) AreasZones() []AreaZone {
 	return e.areasZones
+}
+
+func (e *Editor) AreasZonesVersion() uint32 {
+	return e.zonesVersion
 }
 
 func (e *Editor) ActiveLevel() int {
@@ -127,11 +134,21 @@ func (e *Editor) SelectedPrefab() (*dmmprefab.Prefab, bool) {
 	return e.app.SelectedPrefab()
 }
 
+// IsVisiblePath reports whether the paths filter of the application shows the provided path.
+// A tool asks it to know that a replace of a tile would be a no-op See tools/grab.go.
+func (e *Editor) IsVisiblePath(path string) bool {
+	return e.app.PathsFilter().IsVisiblePath(path)
+}
+
 // ReplacePrefab replaces all old prefabs on the map with the new one. Commits map changes.
+// The tiles are taken from the map prefab index, so the call is O(matches) instead of a walk of
+// every tile of the map. commit patch too
 func (e *Editor) ReplacePrefab(oldPrefab, newPrefab *dmmprefab.Prefab) {
-	for _, tile := range e.dmm.Tiles {
+	oldPrefabId := oldPrefab.Id()
+	for _, coord := range e.dmm.PrefabCoords(oldPrefabId) {
+		tile := e.dmm.GetTile(coord)
 		for _, instance := range tile.Instances() {
-			if instance.Prefab().Id() == oldPrefab.Id() {
+			if instance.Prefab().Id() == oldPrefabId {
 				instance.SetPrefab(newPrefab)
 			}
 		}

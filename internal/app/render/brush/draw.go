@@ -7,20 +7,28 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 )
 
+// use the map shader and apply the camera transform.
+func BeginScene(w, h, x, y, z float32) {
+	gl.UseProgram(program)
+
+	mtxTransform := transformationMatrix(w, h, x, y, z)
+	gl.UniformMatrix4fv(uniformLocationTransform, 1, false, &mtxTransform[0])
+}
+
+func EndScene() {
+	gl.UseProgram(0)
+}
+
+// draw geometry batched since the last call
 func Draw(w, h, x, y, z float32) {
-	// Ensure that the latest batch state is persisted.
 	batching.flush()
 
-	// No data to draw.
 	if len(batching.data) == 0 {
 		return
 	}
 
-	gl.UseProgram(program)
+	BeginScene(w, h, x, y, z)
 	gl.BindVertexArray(vao)
-
-	mtxTransform := transformationMatrix(w, h, x, y, z)
-	gl.UniformMatrix4fv(uniformLocationTransform, 1, false, &mtxTransform[0])
 
 	gl.BindBuffer(gl.ARRAY_BUFFER, vbo)
 	gl.BufferData(gl.ARRAY_BUFFER, len(batching.data)*platform.FloatSize, gl.Ptr(batching.data), gl.STREAM_DRAW)
@@ -46,9 +54,7 @@ func Draw(w, h, x, y, z float32) {
 	gl.BindBuffer(gl.ELEMENT_ARRAY_BUFFER, 0)
 	gl.BindBuffer(gl.ARRAY_BUFFER, 0)
 	gl.BindVertexArray(0)
-	gl.UseProgram(0)
 
-	// Clear batch state.
 	batching.clear()
 }
 

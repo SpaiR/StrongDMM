@@ -128,7 +128,7 @@ func (w *Window) setupGlfw() {
 	window.SetIcon([]image.Image{rsc.EditorIcon().RGBA()})
 	window.MakeContextCurrent()
 
-	glfw.SwapInterval(glfw.True)
+	glfw.SwapInterval(glfw.False)
 
 	if err := gl.Init(); err != nil {
 		log.Fatal().Msgf("unable to initialize opengl: %v", err)

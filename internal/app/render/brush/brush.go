@@ -88,13 +88,18 @@ func initAttributes() {
 	gl.BindVertexArray(vao)
 	gl.BindBuffer(gl.ARRAY_BUFFER, vbo)
 
+	bindVertexAttributes()
+
+	gl.BindBuffer(gl.ARRAY_BUFFER, 0)
+	gl.BindVertexArray(0)
+}
+
+// shared vertex layout; the VBO must be bound to ARRAY_BUFFER first.
+func bindVertexAttributes() {
 	var offset int32
 	for idx, attr := range attrsList.attrs {
 		gl.EnableVertexAttribArray(uint32(idx))
 		gl.VertexAttribPointerWithOffset(uint32(idx), attr.size, attr.xtype, attr.normalized, attrsList.stride, uintptr(offset))
 		offset += attr.size * attr.xtypeSize
 	}
-
-	gl.BindBuffer(gl.ARRAY_BUFFER, 0)
-	gl.BindVertexArray(0)
 }

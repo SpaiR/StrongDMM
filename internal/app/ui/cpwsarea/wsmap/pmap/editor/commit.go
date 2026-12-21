@@ -14,7 +14,7 @@ func (e *Editor) CommitMapSizeChange(oldMaxX, oldMaxY, oldMaxZ int) {
 
 	e.app.CommandStorage().Push(command.Make("Set Map Size", func() {
 		e.dmm.SetMapSize(oldMaxX, oldMaxY, oldMaxZ)
-		e.dmm.Tiles = initialMapTiles
+		e.dmm.SetTiles(initialMapTiles)
 		e.onMapSizeChange(oldMaxZ)
 	}, func() {
 		e.dmm.SetMapSize(newMaxX, newMaxY, newMaxZ)
@@ -39,7 +39,7 @@ func (e *Editor) CommitChanges(commitMsg string) {
 
 // Used as a wrapper to do a stuff inside the goroutine.
 func (e *Editor) commitChanges(commitMsg string) {
-	stateId, tilesToUpdate := e.pMap.Snapshot().Commit()
+	stateId, tilesToUpdate, areasModified := e.pMap.Snapshot().Commit()
 
 	// Do not push command if there is no tiles to update.
 	if len(tilesToUpdate) == 0 {
@@ -50,21 +50,27 @@ func (e *Editor) commitChanges(commitMsg string) {
 	activeLevel := e.pMap.ActiveLevel()
 
 	// Ensure that the user has updated visuals.
-	e.updateAreasZones()
+	// Area zones are rebuilt only when the edit touched the /area content of a tile;
+	// the rebuild scans the whole map. don't run on regular edit
+	if areasModified {
+		e.updateAreasZones()
+	}
 	e.updateBucket(activeLevel, tilesToUpdate)
 
 	e.app.CommandStorage().Push(command.Make(commitMsg, func() {
-		e.pMap.Snapshot().GoTo(stateId - 1)
-		e.updateAreasZones()
+		if e.pMap.Snapshot().GoTo(stateId - 1) {
+			e.updateAreasZones()
+		}
 		e.updateBucket(activeLevel, tilesToUpdate)
-		e.dmm.PersistPrefabs()
+		e.dmm.PersistPrefabsAt(tilesToUpdate)
 		e.app.SyncPrefabs()
 		e.app.SyncVarEditor()
 	}, func() {
-		e.pMap.Snapshot().GoTo(stateId)
-		e.updateAreasZones()
+		if e.pMap.Snapshot().GoTo(stateId) {
+			e.updateAreasZones()
+		}
 		e.updateBucket(activeLevel, tilesToUpdate)
-		e.dmm.PersistPrefabs()
+		e.dmm.PersistPrefabsAt(tilesToUpdate)
 		e.app.SyncPrefabs()
 		e.app.SyncVarEditor()
 	}))

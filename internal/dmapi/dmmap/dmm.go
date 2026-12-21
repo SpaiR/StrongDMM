@@ -7,6 +7,7 @@ import (
 
 	"sdmm/internal/dmapi/dmenv"
 	"sdmm/internal/dmapi/dmmap/dmmdata"
+	"sdmm/internal/dmapi/dmmap/dmminstance"
 	"sdmm/internal/util"
 
 	"github.com/rs/zerolog/log"
@@ -23,6 +24,14 @@ type Dmm struct {
 	MaxX, MaxY, MaxZ int
 
 	Backup string
+
+	// prefabIndex is the lazily built prefab ID -> tile coords index, and prefabIndexVersion is the
+	// dmminstance content version it was built from.
+	// prefab_index.go.
+	prefabIndex        map[uint64][]util.Point
+	prefabIndexVersion uint64
+
+	dirty *dirtySet
 }
 
 func (d *Dmm) Copy() Dmm {
@@ -34,7 +43,7 @@ func (d *Dmm) Copy() Dmm {
 	dmm.MaxZ = d.MaxZ
 	dmm.Backup = d.Backup
 
-	// Do a deep copy for tiles
+	// Deep-copy tiles without owners, so copies stay detached.
 	dmm.Tiles = make([]*Tile, 0, len(d.Tiles))
 	for _, t := range d.Tiles {
 		tile := t.Copy()
@@ -53,12 +62,26 @@ func (d *Dmm) GetTile(coord util.Point) *Tile {
 }
 
 // IsInstanceExist returns true if there is an instance with the provided ID on the map.
+// IsInstanceExistAt is better because it doesn't loop over all map tiles
 func (d *Dmm) IsInstanceExist(instanceId uint64) bool {
 	for _, tile := range d.Tiles {
 		for _, instance := range tile.instances {
 			if instance.Id() == instanceId {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// IsInstanceExistAt returns true if the provided tile has an instance with the provided ID.
+func (d *Dmm) IsInstanceExistAt(coord util.Point, instanceId uint64) bool {
+	if !d.HasTile(coord) {
+		return false
+	}
+	for _, instance := range d.GetTile(coord).instances {
+		if instance.Id() == instanceId {
+			return true
 		}
 	}
 	return false
@@ -76,10 +99,12 @@ func (d *Dmm) SetMapSize(maxX, maxY, maxZ int) {
 					newTiles[tileIndex] = d.GetTile(util.Point{X: x, Y: y, Z: z})
 				} else {
 					// Fill an empty tile with basic prefabs.
-					newTiles[tileIndex] = &Tile{
+					tile := &Tile{
 						Coord:     coord,
 						instances: InstancesFromPrefabs(coord, dmmdata.Prefabs{BaseTurf, BaseArea}),
 					}
+					tile.attach(d)
+					newTiles[tileIndex] = tile
 				}
 			}
 		}
@@ -89,9 +114,28 @@ func (d *Dmm) SetMapSize(maxX, maxY, maxZ int) {
 	d.MaxX = maxX
 	d.MaxY = maxY
 	d.MaxZ = maxZ
+
+	// Attach the new tile set to this map.
+	d.attachTiles()
+
+	// The old dirty set no longer applies.
+	d.ClearDirty()
+
+	// Tiles appeared or disappeared: the prefab index of this map is stale.
+	dmminstance.TouchContent()
+}
+
+// SetTiles replaces the tiles and resets derived state.
+func (d *Dmm) SetTiles(tiles []*Tile) {
+	d.Tiles = tiles
+	d.attachTiles()
+	d.ClearDirty()
+	dmminstance.TouchContent()
 }
 
 func (d *Dmm) setTile(x, y, z int, tile *Tile) {
+	// Attach the tile and its instances to this map.
+	tile.attach(d)
 	d.Tiles[d.tileIndex(x, y, z)] = tile
 }
 
@@ -146,9 +190,24 @@ func New(dme *dmenv.Dme, data *dmmdata.DmmData, backup string) (dmm *Dmm, unknow
 // PersistPrefabs persists all prefabs from instances on the current map.
 func (d *Dmm) PersistPrefabs() {
 	for _, tile := range d.Tiles {
-		for _, instance := range tile.Instances() {
-			PrefabStorage.Put(instance.Prefab())
+		persistTilePrefabs(tile)
+	}
+}
+
+// this is good for do/undo cause we know what tiles we are moving
+func (d *Dmm) PersistPrefabsAt(coords []util.Point) {
+	for _, coord := range coords {
+		// The coord come from a patch and can outlive a map size change
+		if !d.HasTile(coord) {
+			continue
 		}
+		persistTilePrefabs(d.GetTile(coord))
+	}
+}
+
+func persistTilePrefabs(tile *Tile) {
+	for _, instance := range tile.Instances() {
+		PrefabStorage.Put(instance.Prefab())
 	}
 }
 

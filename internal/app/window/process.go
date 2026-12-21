@@ -12,6 +12,8 @@ import (
 
 var ticker = newTicker(60)
 
+const unfocusedWaitTimeout = 0.1
+
 func newTicker(fps int) *time.Ticker {
 	return time.NewTicker(time.Second / time.Duration(fps))
 }
@@ -24,6 +26,12 @@ func (w *Window) Process() {
 			w.handle.SetShouldClose(false)
 		}
 		w.runFrame()
+
+		if w.handle.GetAttrib(glfw.Focused) == 0 {
+			glfw.WaitEventsTimeout(unfocusedWaitTimeout)
+			continue
+		}
+
 		<-ticker.C
 	}
 }

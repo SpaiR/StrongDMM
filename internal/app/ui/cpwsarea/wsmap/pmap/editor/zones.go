@@ -63,4 +63,5 @@ func (e *Editor) updateAreasZones() {
 	}
 
 	e.areasZones = areaZones
+	e.zonesVersion++
 }

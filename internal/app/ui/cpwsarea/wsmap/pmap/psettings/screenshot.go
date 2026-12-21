@@ -98,6 +98,7 @@ func (p *Panel) createScreenshot() {
 	c.Render().Camera.Level = p.editor.ActiveLevel()
 	c.Render().Camera.Translate(boundX, boundY)
 	c.Render().SetUnitProcessor(p)
+	// Native scale uses the sorted seam path.
 	for level := 1; level <= p.editor.ActiveLevel(); level++ {
 		c.Render().UpdateBucket(p.editor.Dmm(), level) // Prepare for render all available levels
 	}

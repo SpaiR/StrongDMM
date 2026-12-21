@@ -88,7 +88,7 @@ func (v *VarEditor) Sync() {
 		return
 	}
 	e := v.app.CurrentEditor()
-	if e == nil || (v.instance != nil && !e.Dmm().IsInstanceExist(v.instance.Id())) {
+	if e == nil || (v.instance != nil && !e.Dmm().IsInstanceExistAt(v.instance.Coord(), v.instance.Id())) {
 		v.instance = nil
 		v.sessionEditMode = emPrefab
 	}

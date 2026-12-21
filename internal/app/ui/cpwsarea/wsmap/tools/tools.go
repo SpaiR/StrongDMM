@@ -2,7 +2,6 @@ package tools
 
 import (
 	"sdmm/internal/app/prefs"
-	"sdmm/internal/app/window"
 	"sdmm/internal/imguiext"
 
 	"sdmm/internal/dmapi/dmmap"
@@ -24,10 +23,9 @@ const (
 	TNReplace = "Replace"
 )
 
-func init() {
-	window.RunRepeat(func() {
-		process(imguiext.IsAltDown()) // Enable tools alt-behaviour when Alt button is down.
-	})
+// ProcessFrame runs the tools with this frame's input.
+func ProcessFrame() {
+	process(imguiext.IsAltDown()) // Enable tools alt-behaviour when Alt button is down.
 }
 
 type canvasControl interface {
@@ -63,6 +61,12 @@ type editor interface {
 	HoveredInstance() *dmminstance.Instance
 	ZoomLevel() float32
 	Prefs() prefs.Prefs
+
+	// IsVisiblePath reports whether the paths filter of the application shows the provided path.
+	// The grab tool asks it to decide that a replace would be a no-op, which is what lets a move
+	// skip the tiles which already hold the content of the selection. See tileAlreadyHolds in
+	// grab.go.
+	IsVisiblePath(path string) bool
 }
 
 var (
@@ -128,12 +132,22 @@ func process(altBehaviour bool) {
 
 	Selected().process()
 	Selected().setAltBehaviour(altBehaviour)
+	processSelectedToolMove()
 	processSelectedToolStart()
 	processSelectedToolsStop()
 }
 
-func OnMouseMove() {
-	processSelectedToolMove()
+// CancelActiveTool finishes the active tool and resets it, like a mouse release.
+func CancelActiveTool() {
+	if !active {
+		return
+	}
+
+	startedTool.onStop(oldCoord)
+
+	active = false
+	startedTool = nil
+	oldCoord = util.Point{}
 }
 
 func SelectedTiles() []util.Point {

@@ -27,3 +27,5 @@ logs/
 
 # Build destination folder
 dst/
+# Debug binaries
+__debug_bin.exe*

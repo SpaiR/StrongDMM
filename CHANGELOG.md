@@ -1,3 +1,13 @@
+# v2.17.0.runtime_v1
+
+* Greatly reduced GPU rendering overhead.
+* Map edits apply faster and/or do less background processing to apply.
+* Dragging large areas is now much more responsive.
+* Otherwise reduced tool (numbers 1-4) input latency.
+* Various other optimizations.
+* Instances now have accurate BYOND layering.
+* .gitignore now doesn't save debug .exe
+
 # v2.17.0.alpha
 
 * Bumped sdmmparser dependencies. Updates the BYOND parser and related libraries to pick up parser fixes and compatibility improvements. @Absolucy

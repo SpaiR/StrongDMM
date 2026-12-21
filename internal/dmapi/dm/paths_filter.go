@@ -9,6 +9,10 @@ import (
 type PathsFilter struct {
 	findDirectChildren func(string) []string
 	filteredPaths      map[string]bool
+
+	// version bumps on every change
+	// cheap rebuild signal.
+	version uint32
 }
 
 func NewPathsFilter(findDirectChildren func(string) []string) *PathsFilter {
@@ -24,8 +28,14 @@ func NewPathsFilterEmpty() *PathsFilter {
 	})
 }
 
+// bumped on every change
+func (p *PathsFilter) Version() uint32 {
+	return p.version
+}
+
 func (p *PathsFilter) Clear() {
 	p.filteredPaths = make(map[string]bool)
+	p.version++
 }
 
 func (p *PathsFilter) Copy() PathsFilter {
@@ -33,9 +43,10 @@ func (p *PathsFilter) Copy() PathsFilter {
 	for path := range p.filteredPaths {
 		filteredPaths[path] = true
 	}
+	// Not copied: a copied filter is a read-only snapshot (clipboard) and not never the rendered one.
 	return PathsFilter{
-		p.findDirectChildren,
-		filteredPaths,
+		findDirectChildren: p.findDirectChildren,
+		filteredPaths:      filteredPaths,
 	}
 }
 
@@ -58,6 +69,7 @@ func (p *PathsFilter) HasHiddenChildPath(path string) bool {
 
 func (p *PathsFilter) TogglePath(path string) {
 	p.togglePath(path, p.IsVisiblePath(path))
+	p.version++
 	log.Printf("toggle [%s] path: [%t]", path, p.IsVisiblePath(path))
 }
 

@@ -8,7 +8,7 @@ import (
 	"sdmm/internal/util"
 )
 
-// Unit stores render information about specific object prefab on the map.
+// Unit: render data for one map instance (sprite, layer, bounds, color).
 type Unit struct {
 	sprite   *dmicon.Sprite
 	instance *dmminstance.Instance
@@ -52,7 +52,7 @@ func (u Unit) A() float32 {
 }
 
 func Make(x, y int, i *dmminstance.Instance, iconSize int) Unit {
-	// All vars below are built-in and expected to exist.
+	// Prefab vars: icon, icon_state, dir, pixel_*, step_*; missing vars read as zero.
 	icon, _ := i.Prefab().Vars().Text("icon")
 	iconState, _ := i.Prefab().Vars().Text("icon_state")
 	dir, _ := i.Prefab().Vars().Int("dir")
@@ -78,23 +78,22 @@ func Make(x, y int, i *dmminstance.Instance, iconSize int) Unit {
 }
 
 func parseColor(p *dmmprefab.Prefab) (r, g, b, a float32) {
-	// Default rgba is white.
+	// default white
 	r, g, b, a = 1, 1, 1, 1
 	if color, _ := p.Vars().Text("color"); color != "" {
 		r, g, b, _ = util.ParseColor(color).RGBA()
 		alpha := p.Vars().FloatV("alpha", 255)
-		a = alpha / 255 // Color = RGB from color variable + alpha variable.
+		a = alpha / 255
 	}
 	return r, g, b, a
 }
 
-// countLayer returns the value of combined prefab vars: plane + Layer.
+// countLayer: combine plane + layer vars into the draw layer.
 func countLayer(p *dmmprefab.Prefab) float32 {
 	plane, _ := p.Vars().Float("plane")
 	layer, _ := p.Vars().Float("layer")
 
-	// Layers can have essentially effect values added onto them
-	// We should clip them off to reduce the max possible layer to like 4999 (likely far lower)
+	// Strip effect offsets so layers stay in a sane range.
 	const backgroundLayer = 20_000
 	const topdownLayer = 10_000
 	const effectsLayer = 5000
@@ -110,7 +109,7 @@ func countLayer(p *dmmprefab.Prefab) float32 {
 
 	layer = plane*10_000 + layer*1000
 
-	// When mobs are on the same Layer with object they are always rendered above them (BYOND specific stuff).
+	// BYOND quirk: /obj and /mob get layer bonuses so they stack above other objects.
 	if dm.IsPath(p.Path(), "/obj") {
 		layer += 100
 	} else if dm.IsPath(p.Path(), "/mob") {

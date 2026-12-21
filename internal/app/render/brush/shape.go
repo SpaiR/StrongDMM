@@ -1,16 +1,13 @@
 package brush
 
 import (
+	"sdmm/internal/app/render/geometry"
 	"sdmm/internal/dmapi/dmicon"
 	"sdmm/internal/util"
 )
 
 const (
-	rectVerticesLen = 4 // Rect contains of 4 vertices.
-	rectIndicesLen  = 6 // Rect contains of 6 indices.
-
-	lineVerticesLen = 2 // Line contains of 2 vertices.
-	lineIndicesLen  = 2 // Line contains of 2 indices.
+	lineIndicesLen = 2
 )
 
 func RectTextured(x1, y1, x2, y2 float32, col util.Color, texture uint32, u1, v1, u2, v2 float32) {
@@ -25,20 +22,11 @@ func RectTexturedV(x1, y1, x2, y2, r, g, b, a float32, texture uint32, u1, v1, u
 	batching.texture = texture
 	batching.mode = mtRect
 
-	batching.data = append(batching.data,
-		x1, y1, r, g, b, a, u1, v2, // bottom-left
-		x2, y1, r, g, b, a, u2, v2, // bottom-right
-		x1, y2, r, g, b, a, u1, v1, // top-left
-		x2, y2, r, g, b, a, u2, v1, // top-right
+	batching.data, batching.indices = geometry.AppendQuad(
+		batching.data, batching.indices,
+		x1, y1, x2, y2, r, g, b, a, u1, v1, u2, v2,
 	)
-
-	batching.indices = append(batching.indices,
-		batching.idx+0, batching.idx+1, batching.idx+2, // bottom-left triangle
-		batching.idx+1, batching.idx+3, batching.idx+2, // top-right triangle
-	)
-
-	batching.idx += rectVerticesLen
-	batching.len += rectIndicesLen
+	batching.len += geometry.QuadIndices
 }
 
 func RectFilled(x1, y1, x2, y2 float32, col util.Color) {
@@ -72,15 +60,16 @@ func LineV(x1, y1, x2, y2, r, g, b, a float32) {
 
 	batching.mode = mtLine
 
+	first := uint32(len(batching.data) / geometry.VertexFloats)
+
 	batching.data = append(batching.data,
-		x1, y1, r, g, b, a, 0, 0, // first point
-		x2, y2, r, g, b, a, 0, 0, // second point
+		x1, y1, r, g, b, a, 0, 0,
+		x2, y2, r, g, b, a, 0, 0,
 	)
 
 	batching.indices = append(batching.indices,
-		batching.idx+0, batching.idx+1,
+		first+0, first+1,
 	)
 
-	batching.idx += lineVerticesLen
 	batching.len += lineIndicesLen
 }
